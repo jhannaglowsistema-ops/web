@@ -1,0 +1,145 @@
+---
+import CatalogLayout from "../layouts/CatalogLayout.astro";
+import ProductCard from "../components/catalog/ProductCard";
+import { config } from "../config";
+import { db } from "../db";
+import { products, categories, productImages, settings } from "../db/schema";
+import { eq, desc, sql } from "drizzle-orm";
+
+const heroRows = await db
+  .select()
+  .from(settings)
+  .where(sql`${settings.key} LIKE 'hero_%'`);
+
+const hero: Record<string, string> = {};
+for (const row of heroRows) {
+  hero[row.key] = row.value;
+}
+
+const latestProducts = await db
+  .select({
+    id: products.id,
+    name: products.name,
+    slug: products.slug,
+    price: products.price,
+    comparePrice: products.comparePrice,
+    stock: products.stock,
+    categoryName: categories.name,
+    categoryColor: categories.color,
+  })
+  .from(products)
+  .leftJoin(categories, eq(products.categoryId, categories.id))
+  .where(eq(products.active, true))
+  .orderBy(desc(products.createdAt))
+  .limit(8);
+
+const productIds = latestProducts.map((p) => p.id);
+const images =
+  productIds.length > 0
+    ? await db
+        .select()
+        .from(productImages)
+        .where(
+          sql`${productImages.productId} IN (${sql.join(
+            productIds.map((id) => sql`${id}`),
+            sql`, `
+          )}) AND ${productImages.isPrimary} = 1`
+        )
+    : [];
+
+const imageMap = new Map(images.map((img) => [img.productId, img.url]));
+
+const allCategories = await db.query.categories.findMany({
+  orderBy: (c, { asc }) => [asc(c.name)],
+});
+---
+
+<CatalogLayout title="Inicio">
+  <section class="px-4 py-16 sm:py-20">
+    <div class="mx-auto max-w-5xl">
+      {hero.hero_title ? (
+        <a href={hero.hero_cta_link || "/catalogo"} class="group grid items-center gap-8 lg:grid-cols-2">
+          {hero.hero_image_url && (
+            <div class="aspect-square overflow-hidden rounded-2xl bg-gray-50">
+              <img
+                src={hero.hero_image_url}
+                alt={hero.hero_title}
+                class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+            </div>
+          )}
+          <div class={hero.hero_image_url ? "" : "text-center"}>
+            <h1 class="text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl">
+              {hero.hero_title}
+            </h1>
+            {hero.hero_description && (
+              <p class="mt-3 text-base leading-relaxed text-gray-400">
+                {hero.hero_description}
+              </p>
+            )}
+            {hero.hero_cta_text && (
+              <div class="mt-6">
+                <span class="text-sm font-medium text-gray-900 underline underline-offset-4 transition-colors group-hover:text-gray-500">
+                  {hero.hero_cta_text} →
+                </span>
+              </div>
+            )}
+          </div>
+        </a>
+      ) : (
+        <div class="text-center">
+          <h1 class="text-4xl font-semibold tracking-tight text-gray-900 sm:text-5xl">
+            {config.storeName}
+          </h1>
+          <p class="mt-4 text-base text-gray-400">
+            {config.storeTagline}
+          </p>
+        </div>
+      )}
+    </div>
+  </section>
+
+  {allCategories.length > 0 && (
+    <section class="border-t border-gray-100 px-4 py-10">
+      <div class="mx-auto max-w-7xl">
+        <h2 class="mb-6 text-center text-xs font-medium uppercase tracking-widest text-gray-400">Categorías</h2>
+        <div class="flex flex-wrap justify-center gap-2">
+          {allCategories.map((cat) => (
+            <a
+              href={`/catalogo?categoria=${cat.slug}`}
+              class="rounded-full border border-gray-200 px-4 py-1.5 text-sm text-gray-500 transition-colors hover:border-gray-300 hover:text-gray-700"
+            >
+              {cat.name}
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  {latestProducts.length > 0 && (
+    <section class="border-t border-gray-100 px-4 py-10">
+      <div class="mx-auto max-w-7xl">
+        <h2 class="mb-8 text-center text-xs font-medium uppercase tracking-widest text-gray-400">
+          Productos
+        </h2>
+        <div class="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
+          {latestProducts.map((p) => (
+            <ProductCard
+              client:visible
+              id={p.id}
+              name={p.name}
+              slug={p.slug}
+              price={p.price}
+              comparePrice={p.comparePrice}
+              stock={p.stock}
+              image={imageMap.get(p.id) || null}
+              categoryName={p.categoryName || undefined}
+              categoryColor={p.categoryColor || undefined}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+</CatalogLayout>

@@ -1,0 +1,13 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import ProductsTable from "../../../components/admin/ProductsTable";
+import { db } from "../../../db";
+
+const categories = await db.query.categories.findMany({
+  orderBy: (c, { asc }) => [asc(c.name)],
+});
+---
+
+<AdminLayout title="Productos">
+  <ProductsTable client:load categories={categories} />
+</AdminLayout>

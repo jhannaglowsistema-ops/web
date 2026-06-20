@@ -1,0 +1,32 @@
+---
+import "../../styles/global.css";
+import { config } from "../../config";
+import LoginForm from "../../components/admin/LoginForm";
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin | {config.storeName}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="flex min-h-screen items-center justify-center bg-gray-100 font-sans antialiased">
+    <div class="w-full max-w-md rounded-2xl bg-white p-8 shadow-card">
+      <div class="mb-8 text-center">
+        <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-admin-accent text-2xl font-bold text-white">
+          {config.storeName.charAt(0)}
+        </div>
+        <h1 class="text-xl font-semibold text-gray-900">Panel Administrador</h1>
+        <p class="mt-1 text-sm text-gray-500">{config.storeName}</p>
+      </div>
+      <LoginForm client:load />
+    </div>
+  </body>
+</html>

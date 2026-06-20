@@ -1,0 +1,37 @@
+---
+import "../styles/global.css";
+import { config } from "../config";
+import Header from "../components/catalog/Header";
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title} | {config.storeName}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style define:vars={{ primaryColor: config.primaryColor }}>
+      :root {
+        --color-primary: var(--primaryColor);
+      }
+    </style>
+  </head>
+  <body class="bg-white font-sans text-gray-900 antialiased">
+    <Header client:load />
+    <main>
+      <slot />
+    </main>
+  </body>
+</html>

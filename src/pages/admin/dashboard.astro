@@ -1,0 +1,117 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { db } from "../../db";
+import { products, categories, orders } from "../../db/schema";
+import { eq, desc, sql } from "drizzle-orm";
+import { formatCLP } from "../../lib/format";
+
+const [activeCount] = await db
+  .select({ count: sql<number>`count(*)` })
+  .from(products)
+  .where(eq(products.active, true));
+
+const [categoryCount] = await db
+  .select({ count: sql<number>`count(*)` })
+  .from(categories);
+
+const [outOfStockCount] = await db
+  .select({ count: sql<number>`count(*)` })
+  .from(products)
+  .where(eq(products.stock, 0));
+
+const [pendingOrderCount] = await db
+  .select({ count: sql<number>`count(*)` })
+  .from(orders)
+  .where(eq(orders.status, "pending"));
+
+const recentProducts = await db.query.products.findMany({
+  orderBy: [desc(products.createdAt)],
+  limit: 5,
+  with: { category: true },
+});
+---
+
+<AdminLayout title="Dashboard">
+  <h1 class="mb-6 text-2xl font-bold text-gray-900">Dashboard</h1>
+
+  <div class="mb-8 grid gap-4 sm:grid-cols-4">
+    <div class="card">
+      <p class="text-sm text-gray-500">Productos activos</p>
+      <p class="mt-1 text-3xl font-bold text-gray-900">{activeCount?.count ?? 0}</p>
+    </div>
+    <div class="card">
+      <p class="text-sm text-gray-500">Categorías</p>
+      <p class="mt-1 text-3xl font-bold text-gray-900">{categoryCount?.count ?? 0}</p>
+    </div>
+    <div class="card">
+      <p class="text-sm text-gray-500">Órdenes pendientes</p>
+      <p class="mt-1 text-3xl font-bold text-yellow-600">{pendingOrderCount?.count ?? 0}</p>
+    </div>
+    <div class="card">
+      <p class="text-sm text-gray-500">Sin stock</p>
+      <p class="mt-1 text-3xl font-bold text-red-500">{outOfStockCount?.count ?? 0}</p>
+    </div>
+  </div>
+
+  <div class="mb-8 flex flex-wrap gap-3">
+    <a href="/admin/products/new" class="btn-admin">+ Nuevo producto</a>
+    <a href="/" target="_blank" class="btn-secondary">Ver catálogo</a>
+    <a href="/admin/categories" class="btn-secondary">Gestionar categorías</a>
+    <a href="/admin/orders" class="btn-secondary">Ver órdenes</a>
+  </div>
+
+  <div class="card overflow-hidden p-0">
+    <div class="border-b border-gray-100 px-6 py-4">
+      <h2 class="font-semibold text-gray-900">Últimos productos agregados</h2>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 text-left text-gray-500">
+          <tr>
+            <th class="px-6 py-3 font-medium">Nombre</th>
+            <th class="px-6 py-3 font-medium">Categoría</th>
+            <th class="px-6 py-3 font-medium">Precio</th>
+            <th class="px-6 py-3 font-medium">Estado</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          {recentProducts.length === 0 ? (
+            <tr>
+              <td colspan="4" class="px-6 py-8 text-center text-gray-400">
+                No hay productos aún
+              </td>
+            </tr>
+          ) : (
+            recentProducts.map((p) => (
+              <tr class="hover:bg-gray-50">
+                <td class="px-6 py-3 font-medium">{p.name}</td>
+                <td class="px-6 py-3">
+                  {p.category && (
+                    <span
+                      class="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium text-white"
+                      style={`background-color: ${p.category.color}`}
+                    >
+                      {p.category.name}
+                    </span>
+                  )}
+                </td>
+                <td class="px-6 py-3">{formatCLP(p.price)}</td>
+                <td class="px-6 py-3">
+                  <span
+                    class={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      p.active
+                        ? "bg-green-100 text-green-700"
+                        : "bg-gray-100 text-gray-500"
+                    }`}
+                  >
+                    {p.active ? "Activo" : "Inactivo"}
+                  </span>
+                </td>
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</AdminLayout>

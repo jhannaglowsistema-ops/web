@@ -1,0 +1,53 @@
+---
+import AdminLayout from "../../../../layouts/AdminLayout.astro";
+import ProductForm from "../../../../components/admin/ProductForm";
+import { db } from "../../../../db";
+import { products } from "../../../../db/schema";
+import { eq } from "drizzle-orm";
+
+import { getProductCategoryIds } from "../../../../db";
+
+const { id } = Astro.params;
+const productId = parseInt(id || "");
+
+if (isNaN(productId)) {
+  return Astro.redirect("/admin/products");
+}
+
+const product = await db.query.products.findFirst({
+  where: eq(products.id, productId),
+  with: { images: { orderBy: (img, { asc }) => [asc(img.sortOrder)] } },
+});
+
+const selectedCategoryIds = await getProductCategoryIds(productId);
+
+if (!product) {
+  return Astro.redirect("/admin/products");
+}
+
+const categories = await db.query.categories.findMany({
+  orderBy: (c, { asc }) => [asc(c.name)],
+});
+
+const productData = {
+  id: product.id,
+  name: product.name,
+  brand: product.brand || "",
+  categoryId: String(product.categoryId),
+  price: String(product.price),
+  comparePrice: product.comparePrice ? String(product.comparePrice) : "",
+  stock: String(product.stock),
+  shortDescription: product.shortDescription || "",
+  longDescription: product.longDescription || "",
+  active: product.active,
+  images: product.images.map((img) => ({
+    url: img.url,
+    isPrimary: img.isPrimary,
+  })),
+  selectedCategoryIds: selectedCategoryIds // Pasar las categorías seleccionadas
+};
+---
+
+<AdminLayout title={`Editar: ${product.name}`}>
+  <ProductForm client:load categories={categories} product={productData} />
+</AdminLayout>
